@@ -156,7 +156,7 @@ topology:
         GRAFANA_USERNAME: admin
         GRAFANA_PASSWORD: admin
         GRAFANA_ORG_ID: "1"
-      cmd: -t streamable-http
+      cmd: '-t streamable-http --address 0.0.0.0:8000 --allowed-hosts "*"'
       ports:
         - 8000:8000
       restart-policy: unless-stopped
