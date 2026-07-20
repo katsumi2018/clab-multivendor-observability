@@ -1,9 +1,6 @@
 # gNMIc subscribes to all three devices and exports Prometheus metrics.
 # If one target is not ready, gNMIc keeps retrying.
 
-# username: admin
-# password: admin
-# skip-verify: true
 encoding: json
 log: true
 
@@ -20,8 +17,6 @@ targets:
     password: admin@123
     insecure: true
 
-  # This SONiC image runs gnmi-native without TLS on TCP/8080.
-  # The telemetry container must exist and be running in the selected SONiC image.
   sonic1:
     address: 172.20.20.23:8080
     username: admin
