@@ -1,0 +1,65 @@
+api:
+  enabled: true
+  address: 0.0.0.0:8686
+
+sources:
+  syslog_udp:
+    type: syslog
+    address: 0.0.0.0:514
+    mode: udp
+
+  syslog_tcp:
+    type: syslog
+    address: 0.0.0.0:514
+    mode: tcp
+
+transforms:
+  normalize_udp:
+    type: remap
+    inputs:
+      - syslog_udp
+    source: |
+      .source = "syslog"
+      .transport = "udp"
+
+      if exists(.hostname) {
+        .device = .hostname
+      } else {
+        .device = .host
+      }
+
+  normalize_tcp:
+    type: remap
+    inputs:
+      - syslog_tcp
+    source: |
+      .source = "syslog"
+      .transport = "tcp"
+
+      if exists(.hostname) {
+        .device = .hostname
+      } else {
+        .device = .host
+      }
+
+sinks:
+  loki:
+    type: loki
+    inputs:
+      - normalize_udp
+      - normalize_tcp
+
+    endpoint: http://172.20.20.13:3100
+    path: /loki/api/v1/push
+
+    encoding:
+      codec: text
+      only_fields:
+        - message
+
+    labels:
+      source: "{{ source }}"
+      transport: "{{ transport }}"
+      device: "{{ device }}"
+      severity: "{{ severity }}"
+      facility: "{{ facility }}"

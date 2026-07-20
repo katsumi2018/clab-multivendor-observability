@@ -1,0 +1,177 @@
+name: multivendor-observability
+
+topology:
+  defaults:
+    env:
+      TZ: Asia/Tokyo
+
+  nodes:
+    # -------------------------
+    # Network OS nodes
+    # -------------------------
+
+    ceos1:
+      kind: arista_ceos
+      image: ceos:4.36.1F
+      mgmt-ipv4: 172.20.20.21
+      startup-config: network/ceos1.cfg
+
+    cjunosevo1:
+      kind: juniper_cjunosevolved
+      image: cjunosevolved:25.4R1.13-EVO
+      mgmt-ipv4: 172.20.20.22
+      startup-config: network/cjunosevo1.cfg
+      env:
+        # BX=PTX10002-36QDD / BT=PTX10001-36MR
+        CPTX_COSIM: "BX"
+
+    sonic1:
+      kind: sonic-vm
+      image: vrnetlab/sonic_sonic-vs:202511
+      mgmt-ipv4: 172.20.20.23
+      startup-config: network/sonic1-config_db.json
+      binds:
+        - network/sonic1-config_db.json:/etc/sonic/config_db.json:ro
+        - network/sonic-backup.sh:/backup.sh:ro
+
+    # -------------------------
+    # Client nodes
+    # -------------------------
+    client1:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip link set eth1 up
+        - ip addr add 192.168.101.1/24 dev eth1
+        - ip route replace default via 192.168.101.254 dev eth1
+
+    client2:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip link set eth1 up
+        - ip addr add 192.168.102.1/24 dev eth1
+        - ip route replace default via 192.168.102.254 dev eth1
+
+    client3:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip link set eth1 up
+        - ip addr add 192.168.103.1/24 dev eth1
+        - ip route replace default via 192.168.103.254 dev eth1
+
+    # -------------------------
+    # gNMI collector
+    # -------------------------
+    gnmic:
+      kind: linux
+      image: ghcr.io/openconfig/gnmic:latest
+      mgmt-ipv4: 172.20.20.10
+      binds:
+        - grafana/gnmic.yml:/app/gnmic.yml:ro
+      cmd: --config /app/gnmic.yml subscribe
+      ports:
+        - 9804:9804
+      restart-policy: unless-stopped
+
+    # -------------------------
+    # Metrics storage
+    # -------------------------
+    prometheus:
+      kind: linux
+      image: prom/prometheus:latest
+      mgmt-ipv4: 172.20.20.11
+      binds:
+        - grafana/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+        - grafana/rules:/etc/prometheus/rules:ro
+        - data/prometheus:/prometheus
+      cmd: >-
+        --config.file=/etc/prometheus/prometheus.yml
+        --storage.tsdb.path=/prometheus
+        --storage.tsdb.retention.time=15d
+        --web.enable-lifecycle
+      ports:
+        - 9090:9090
+      restart-policy: unless-stopped
+
+    # -------------------------
+    # Syslog receiver / forwarder
+    # -------------------------
+    vector:
+      kind: linux
+      image: timberio/vector:0.56.0-debian
+      mgmt-ipv4: 172.20.20.12
+      binds:
+        - grafana/vector.yaml:/etc/vector/vector.yaml:ro
+      cmd: --config /etc/vector/vector.yaml
+      ports:
+        - 8686:8686
+        - 1514:1514/tcp
+        - 1514:1514/udp
+      restart-policy: unless-stopped
+
+    # -------------------------
+    # Log storage
+    # -------------------------
+    loki:
+      kind: linux
+      image: grafana/loki:latest
+      mgmt-ipv4: 172.20.20.13
+      binds:
+        - grafana/loki.yml:/etc/loki/local-config.yaml:ro
+        - data/loki:/loki
+      cmd: -config.file=/etc/loki/local-config.yaml
+      ports:
+        - 3100:3100
+      restart-policy: unless-stopped
+
+    # -------------------------
+    # Visualization
+    # -------------------------
+    grafana:
+      kind: linux
+      image: grafana/grafana:latest
+      mgmt-ipv4: 172.20.20.14
+      binds:
+        - grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+        - data/grafana:/var/lib/grafana
+      env:
+        GF_SECURITY_ADMIN_USER: admin
+        GF_SECURITY_ADMIN_PASSWORD: admin
+        GF_USERS_ALLOW_SIGN_UP: "false"
+      ports:
+        - 3000:3000
+      restart-policy: unless-stopped
+
+    # -------------------------
+    # Grafana MCP Server
+    # -------------------------
+    mcp-grafana:
+      kind: linux
+      image: grafana/mcp-grafana:latest
+      mgmt-ipv4: 172.20.20.15
+      env:
+        GRAFANA_URL: http://172.20.20.14:3000
+        GRAFANA_USERNAME: admin
+        GRAFANA_PASSWORD: admin
+        GRAFANA_ORG_ID: "1"
+      cmd: -t streamable-http
+      ports:
+        - 8000:8000
+      restart-policy: unless-stopped
+
+  links:
+    # ネットワーク機器間の接続
+    - endpoints: ["ceos1:eth1", "cjunosevo1:et-0/0/0"]
+    - endpoints: ["cjunosevo1:et-0/0/1", "sonic1:eth1"]
+    - endpoints: ["sonic1:eth2", "ceos1:eth2"]
+
+    # Lクライアント接続
+    - endpoints: ["client1:eth1", "ceos1:eth3"]
+    - endpoints: ["client2:eth1", "cjunosevo1:et-0/0/2"]
+    - endpoints: ["client3:eth1", "sonic1:eth3"]
+
+mgmt:
+  network: clab-mgmt
+  ipv4-subnet: 172.20.20.0/24

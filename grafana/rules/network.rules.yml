@@ -1,0 +1,65 @@
+groups:
+  - name: multivendor-interface-counters
+    interval: 15s
+
+    rules:
+      # ======================================================
+      # Octets
+      # ======================================================
+
+      - record: network_interface_in_octets_total
+        expr: |
+          gnmi_interfaces_interfaces_interface_state_counters_in_octets
+          or
+          gnmi_interfaces_openconfig_interfaces_interface_state_counters_in_octets
+          or
+          gnmi_interfaces_openconfig_interfaces_interfaces_interface_state_counters_in_octets
+
+      - record: network_interface_out_octets_total
+        expr: |
+          gnmi_interfaces_interfaces_interface_state_counters_out_octets
+          or
+          gnmi_interfaces_openconfig_interfaces_interface_state_counters_out_octets
+          or
+          gnmi_interfaces_openconfig_interfaces_interfaces_interface_state_counters_out_octets
+
+      # ======================================================
+      # Total packets
+      # ======================================================
+
+      - record: network_interface_in_packets_total
+        expr: |
+          gnmi_interfaces_interfaces_interface_state_counters_in_pkts
+          or
+          gnmi_interfaces_openconfig_interfaces_interface_state_counters_in_pkts
+          or
+          gnmi_interfaces_openconfig_interfaces_interfaces_interface_state_counters_in_pkts
+
+      - record: network_interface_out_packets_total
+        expr: |
+          gnmi_interfaces_interfaces_interface_state_counters_out_pkts
+          or
+          gnmi_interfaces_openconfig_interfaces_interface_state_counters_out_pkts
+          or
+          gnmi_interfaces_openconfig_interfaces_interfaces_interface_state_counters_out_pkts
+
+      # ======================================================
+      # Unicast packets
+      # ======================================================
+
+      - record: network_interface_in_unicast_packets_total
+        expr: |
+          gnmi_interfaces_interfaces_interface_state_counters_in_unicast_pkts
+          or
+          gnmi_interfaces_openconfig_interfaces_interface_state_counters_in_unicast_pkts
+          or
+          gnmi_interfaces_openconfig_interfaces_interfaces_interface_state_counters_in_unicast_pkts
+
+      - record: network_interface_out_unicast_packets_total
+        expr: |
+          gnmi_interfaces_interfaces_interface_state_counters_out_unicast_pkts
+          or
+          gnmi_interfaces_openconfig_interfaces_interface_state_counters_out_unicast_pkts
+          or
+          gnmi_interfaces_openconfig_interfaces_interfaces_interface_state_counters_out_unicast_pkts
+          
